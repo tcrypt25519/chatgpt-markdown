@@ -12,25 +12,29 @@ def sanitize_filename(filename):
     return filename
 
 def get_conversation(node_id, mapping, list, last_author=None):
-    node = mapping[node_id]
-    if node.get('message') and 'content' in node['message'] and 'parts' in node['message']['content']:
-        content_parts = node['message']['content']['parts']
-        parts_text = []
-        for part in content_parts:
-            if isinstance(part, str):
-                parts_text.append(part)
-            elif isinstance(part, dict):
-                parts_text.append(str(part))
-        if parts_text:
-            author_role = node['message']['author']['role']
-            if author_role != "system" and author_role != last_author:
-                list.append(f"## {author_role}\n{''.join(parts_text)}")
-            elif author_role != "system":
-                list.append(f"{''.join(parts_text)}")
-            last_author = author_role
+    stack = [(node_id, last_author)]
+    
+    while stack:
+        node_id, last_author = stack.pop()
+        node = mapping[node_id]
+        if node.get('message') and 'content' in node['message'] and 'parts' in node['message']['content']:
+            content_parts = node['message']['content']['parts']
+            parts_text = []
+            for part in content_parts:
+                if isinstance(part, str):
+                    parts_text.append(part)
+                elif isinstance(part, dict):
+                    parts_text.append(str(part))
+            if parts_text:
+                author_role = node['message']['author']['role']
+                if author_role != "system" and author_role != last_author:
+                    list.append(f"## {author_role}\n{''.join(parts_text)}")
+                elif author_role != "system":
+                    list.append(f"{''.join(parts_text)}")
+                last_author = author_role
 
-    for child_id in node.get('children', []):
-        get_conversation(child_id, mapping, list, last_author)
+        for child_id in reversed(node.get('children', [])):
+            stack.append((child_id, last_author))
 
 def generate_unique_filename(base_path, title):
     version = 0
